@@ -108,6 +108,11 @@ export interface DBSettings {
   lastfmApiKey: string;
   lastfmApiSecret: string;
   lastfmSessionKey: string;
+  lastfmApiUrl: string;
+  lastfmAuthUrl: string;
+  librefmApiKey: string;
+  librefmApiSecret: string;
+  librefmSessionKey: string;
   listenbrainzToken: string;
   listenbrainzBaseUrl: string;
   showPlaylistsInFolderView: boolean;

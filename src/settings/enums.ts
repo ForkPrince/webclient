@@ -17,7 +17,6 @@ export enum SettingType {
   about,
   streaming_quality,
   backup,
-  secretinput,
   dropdown,
-  listenbrainz,
+  scrobbleaccounts,
 }

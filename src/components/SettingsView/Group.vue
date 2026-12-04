@@ -101,12 +101,7 @@
                     @item-clicked="setting.action"
                 />
                 <BackupRestore v-if="setting.type === SettingType.backup" />
-                <SecretInput
-                    v-if="setting.type === SettingType.secretinput"
-                    :text="setting.state ? setting.state() : ''"
-                    @submit="setting.action"
-                />
-                <ListenBrainzSettings v-if="setting.type === SettingType.listenbrainz" />
+                <ScrobbleAccounts v-if="setting.type === SettingType.scrobbleaccounts" />
                 <License v-if="setting.type === SettingType.license" />
             </div>
         </div>
@@ -132,8 +127,7 @@ import Pairing from '../modals/settings/custom/Pairing.vue'
 import DropDown from '../shared/DropDown.vue'
 import About from './About.vue'
 import BackupRestore from './Components/BackupRestore.vue'
-import SecretInput from './Components/SecretInput.vue'
-import ListenBrainzSettings from './Components/ListenBrainzSettings.vue'
+import ScrobbleAccounts from './Components/ScrobbleAccounts.vue'
 import License from './Components/License.vue'
 
 defineProps<{

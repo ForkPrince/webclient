@@ -6,8 +6,8 @@ import { pluginSetActive, updatePluginSettings } from '@/requests/plugins'
 
 import { updateConfig } from '@/requests/settings'
 import { usePlayer } from '@/stores/player'
+import { useToast } from '@/stores/notification'
 import { content_width } from '../content-width'
-import { getLastFmApiSig } from '@/context_menus/hashing'
 import useAxios from '@/requests/useAxios'
 import { paths } from '@/config'
 import { router } from '@/router'
@@ -60,15 +60,15 @@ export default defineStore('settings', {
             overide_unsynced: false,
         },
         trust_cloud_lyrics: false,
-        lasftfm_token: '',
         lastfm_api_key: '',
         lastfm_api_secret: '',
-        lastfm_session_key: '',
-        lastfm_integration_started: false,
+        lastfm_api_url: 'http://ws.audioscrobbler.com/2.0/',
+        lastfm_auth_url: 'https://www.last.fm/api/auth/',
+        librefm_api_key: '',
+        librefm_api_secret: '',
 
-        listenbrainz_token: '',
-        listenbrainz_base_url: 'https://api.listenbrainz.org',
-        listenbrainz_user_name: '',
+        scrobble_accounts: <any>[],
+        pending_scrobble_auth: <{ accountId: string, token: string } | null>null,
 
         // audio
         use_silence_skip: true,
@@ -116,9 +116,10 @@ export default defineStore('settings', {
 
             this.lastfm_api_key = settings.lastfmApiKey
             this.lastfm_api_secret = settings.lastfmApiSecret
-            this.lastfm_session_key = settings.lastfmSessionKey
-            this.listenbrainz_token = settings.listenbrainzToken || ''
-            this.listenbrainz_base_url = settings.listenbrainzBaseUrl || 'https://api.listenbrainz.org'
+            this.lastfm_api_url = settings.lastfmApiUrl || 'http://ws.audioscrobbler.com/2.0/'
+            this.lastfm_auth_url = settings.lastfmAuthUrl || 'https://www.last.fm/api/auth/'
+            this.librefm_api_key = settings.librefmApiKey || ''
+            this.librefm_api_secret = settings.librefmApiSecret || ''
             this.use_lyrics_plugin = settings.plugins.find(p => p.name === 'lyrics_finder')?.active
 
             if (this.use_lyrics_plugin) {
@@ -352,106 +353,80 @@ export default defineStore('settings', {
                 'show_playlists_in_folders'
             )
         },
-        async setLastfmApiKey(key: string) {
-            return await this.genericToggleSetting('lastfmApiKey', key, 'lastfm_api_key')
-        },
-        async setLastfmApiSecret(key: string) {
-            return await this.genericToggleSetting('lastfmApiSecret', key, 'lastfm_api_secret')
-        },
-        async authorizeLastfmApiKey() {
-            const getTokenUrl =
-                'http://ws.audioscrobbler.com/2.0/?format=json&method=auth.getToken&api_key=' +
-                this.lastfm_api_key +
-                '&api_sig=' +
-                getLastFmApiSig({ api_key: this.lastfm_api_key }, this.lastfm_api_secret)
-
-            const data = await useAxios(
-                {
-                    url: getTokenUrl,
-                    method: 'POST',
-                },
-                false
-            )
-
-            if (data.status !== 200) {
-                return
-            }
-
-            this.lasftfm_token = data.data.token
-            const url = 'https://www.last.fm/api/auth/?api_key=' + this.lastfm_api_key + '&token=' + this.lasftfm_token
-            window.open(url, '_blank')
-            this.lastfm_integration_started = true
-        },
-        async finishLastfmAuth() {
+        async fetchScrobbleAccounts() {
             const res = await useAxios({
-                url: paths.api.plugins + '/lastfm/session/create',
-                method: 'POST',
-                props: {
-                    token: this.lasftfm_token,
-                },
-            })
-
-            if (res.status !== 200) {
-                return
-            }
-
-            this.lastfm_session_key = res.data.session_key
-            this.lastfm_integration_started = false
-        },
-        async disconnectLastfm() {
-            const res = await useAxios({
-                url: paths.api.plugins + '/lastfm/session/delete',
-                method: 'POST',
-            })
-
-            if (res.status !== 200) {
-                return
-            }
-
-            this.lastfm_session_key = ''
-        },
-        async saveListenBrainzSettings(token: string, baseUrl: string) {
-            const finalUrl =
-                (baseUrl || '').trim().replace(/\/$/, '') || 'https://api.listenbrainz.org'
-            const res = await useAxios({
-                url: paths.api.plugins + '/listenbrainz/token',
-                method: 'POST',
-                props: {
-                    token,
-                    base_url: finalUrl,
-                },
-            })
-            if (res.status !== 200) {
-                return { ok: false, user_name: '', error: res.data?.error || 'That token was rejected by ListenBrainz.' }
-            }
-            this.listenbrainz_token = token
-            this.listenbrainz_base_url = finalUrl
-            this.listenbrainz_user_name = res.data?.user_name || ''
-            return { ok: true, user_name: this.listenbrainz_user_name, error: '' }
-        },
-        async fetchListenBrainzStatus() {
-            const res = await useAxios({
-                url: paths.api.plugins + '/listenbrainz/status',
+                url: paths.api.plugins + '/scrobble-accounts',
                 method: 'GET',
             })
-            const connected = res.data?.connected ?? false
-            this.listenbrainz_user_name = connected ? res.data?.user_name || '' : ''
-            return {
-                connected,
-                user_name: this.listenbrainz_user_name,
-                base_url: res.data?.base_url || this.listenbrainz_base_url,
+            if (res.status !== 200) {
+                return []
             }
+            this.scrobble_accounts = res.data.accounts || []
+            return this.scrobble_accounts
         },
-        async disconnectListenBrainz() {
+        async addScrobbleAccount(payload: {
+            service: string
+            label?: string
+            api_url?: string
+            auth_url?: string
+            api_key?: string
+            api_secret?: string
+            token?: string
+        }) {
             const res = await useAxios({
-                url: paths.api.plugins + '/listenbrainz/token',
+                url: paths.api.plugins + '/scrobble-accounts',
+                method: 'POST',
+                props: payload,
+            })
+            if (res.status !== 200) {
+                return { ok: false, account: null, error: res.data?.error || 'Could not add that account.' }
+            }
+            await this.fetchScrobbleAccounts()
+            return { ok: true, account: res.data.account, error: '' }
+        },
+        async deleteScrobbleAccount(id: string) {
+            const res = await useAxios({
+                url: paths.api.plugins + '/scrobble-accounts/' + id,
                 method: 'DELETE',
             })
             if (res.status !== 200) {
-                return
+                return false
             }
-            this.listenbrainz_token = ''
-            this.listenbrainz_user_name = ''
+            this.scrobble_accounts = this.scrobble_accounts.filter((a: any) => a.id !== id)
+            return true
+        },
+        async startScrobbleAccountAuth(account: any) {
+            const res = await useAxios({
+                url: paths.api.plugins + '/scrobble-accounts/' + account.id + '/auth-token',
+                method: 'POST',
+            })
+            if (res.status !== 200) {
+                useToast().showError(res.data?.error || 'Could not reach the service for an auth token.')
+                return false
+            }
+            this.pending_scrobble_auth = { accountId: account.id, token: res.data.token }
+            window.open(res.data.auth_url, '_blank')
+            return true
+        },
+        async finishScrobbleAccountAuth(accountId: string) {
+            const pending = this.pending_scrobble_auth
+            if (!pending || pending.accountId !== accountId) {
+                return false
+            }
+            const res = await useAxios({
+                url: paths.api.plugins + '/scrobble-accounts/' + accountId + '/session',
+                method: 'POST',
+                props: {
+                    token: pending.token,
+                },
+            })
+            if (res.status !== 200) {
+                useToast().showError(res.data?.error || 'That approval did not go through yet.')
+                return false
+            }
+            this.pending_scrobble_auth = null
+            await this.fetchScrobbleAccounts()
+            return true
         },
         setStreamingQuality(quality: string) {
             this.streaming_quality = quality
