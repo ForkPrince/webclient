@@ -31,7 +31,7 @@ const npStrings = strings.nowPlayingStrings
 const rootRootStrings = strings.manageRootDirsStrings
 
 export const general = {
-    // title: 'General',
+    title: 'General',
     groups: [
         {
             id: 'appearance',
@@ -49,7 +49,7 @@ export const general = {
                 ...nowPlaying,
             ],
         },
-        
+
     ],
 } as SettingCategory
 

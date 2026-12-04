@@ -5,6 +5,7 @@ import { useT } from '@/i18n'
 const { t } = useT()
 
 export default <SettingCategory>{
+    title: t('Settings.Profile.Title'),
     groups: [
         {
             id: 'profile',

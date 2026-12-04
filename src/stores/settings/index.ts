@@ -68,6 +68,7 @@ export default defineStore('settings', {
 
         listenbrainz_token: '',
         listenbrainz_base_url: 'https://api.listenbrainz.org',
+        listenbrainz_user_name: '',
 
         // audio
         use_silence_skip: true,
@@ -409,30 +410,37 @@ export default defineStore('settings', {
 
             this.lastfm_session_key = ''
         },
-        async saveListenBrainzToken(token: string) {
+        async saveListenBrainzSettings(token: string, baseUrl: string) {
+            const finalUrl =
+                (baseUrl || '').trim().replace(/\/$/, '') || 'https://api.listenbrainz.org'
             const res = await useAxios({
                 url: paths.api.plugins + '/listenbrainz/token',
                 method: 'POST',
                 props: {
                     token,
-                    base_url: this.listenbrainz_base_url,
+                    base_url: finalUrl,
                 },
             })
             if (res.status !== 200) {
-                this.listenbrainz_token = ''
-                return false
+                return { ok: false, user_name: '', error: res.data?.error || 'That token was rejected by ListenBrainz.' }
             }
             this.listenbrainz_token = token
-            return true
+            this.listenbrainz_base_url = finalUrl
+            this.listenbrainz_user_name = res.data?.user_name || ''
+            return { ok: true, user_name: this.listenbrainz_user_name, error: '' }
         },
-        async setListenBrainzBaseUrl(url: string) {
-            const trimmed = (url || '').trim().replace(/\/$/, '')
-            const finalUrl = trimmed || 'https://api.listenbrainz.org'
-            const res = await this.genericToggleSetting('listenbrainzBaseUrl', finalUrl, 'listenbrainz_base_url')
-            if (res && this.listenbrainz_token) {
-                await this.saveListenBrainzToken(this.listenbrainz_token)
+        async fetchListenBrainzStatus() {
+            const res = await useAxios({
+                url: paths.api.plugins + '/listenbrainz/status',
+                method: 'GET',
+            })
+            const connected = res.data?.connected ?? false
+            this.listenbrainz_user_name = connected ? res.data?.user_name || '' : ''
+            return {
+                connected,
+                user_name: this.listenbrainz_user_name,
+                base_url: res.data?.base_url || this.listenbrainz_base_url,
             }
-            return res
         },
         async disconnectListenBrainz() {
             const res = await useAxios({
@@ -443,13 +451,7 @@ export default defineStore('settings', {
                 return
             }
             this.listenbrainz_token = ''
-        },
-        async checkListenBrainzStatus() {
-            const res = await useAxios({
-                url: paths.api.plugins + '/listenbrainz/status',
-                method: 'GET',
-            })
-            return res.data?.connected ?? false
+            this.listenbrainz_user_name = ''
         },
         setStreamingQuality(quality: string) {
             this.streaming_quality = quality

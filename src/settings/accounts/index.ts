@@ -9,6 +9,7 @@ import { useT } from '@/i18n'
 const { t } = useT()
 
 export default <SettingCategory>{
+    title: t("Settings.Accounts.Title"),
     show_if: loggedInUserIsAdmin,
     groups: [
         {

@@ -1,24 +1,30 @@
 <template>
     <form class="secretinput" @submit.prevent="$emit('submit', input)">
         <div class="left rounded-sm no-scroll">
-            <input v-model="input" :type="showText ? 'text' : 'password'" :placeholder="placeholder" @input="() => (showTextManual = true)" />
-            <button v-if="showHideButton" @click.prevent="showTextManual = !showTextManual">
+            <input
+                v-model="input"
+                :type="showText ? 'text' : 'password'"
+                :placeholder="placeholder"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+            />
+            <button v-if="showHideButton" type="button" @click="showText = !showText">
                 <EyeSvg v-if="showText" />
                 <EyeSlashSvg v-else />
             </button>
         </div>
         <div class="right">
-            <button>{{ buttonText ?? $t('Settings.Save')  }}</button>
+            <button type="submit">{{ buttonText ?? $t('Settings.Save') }}</button>
         </div>
     </form>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 
 import EyeSvg from '@/assets/icons/eye.svg'
 import EyeSlashSvg from '@/assets/icons/eye.slash.svg'
-
 
 const props = defineProps<{
     text?: string
@@ -28,30 +34,31 @@ const props = defineProps<{
 }>()
 
 const input = ref('')
-const showTextManual = ref(false)
-const showText = computed(() => {
-    if (showTextManual.value) return true
+// Masked by default. The old version flipped to plain text on the first
+// keystroke (showText became true on @input) and only showed the value
+// from onMounted — so a value that arrived after mount (settings load
+// async) never appeared, and a saved secret was shown in the clear as
+// soon as the user typed in it.
+const showText = ref(false)
 
-    return input.value.length == 0
-})
+const showHideButton = ref(props.showHideButton === undefined ? true : props.showHideButton)
 
-const showHideButton = computed(() => {
-    if (props.showHideButton === undefined) return true
-    return props.showHideButton
-})
+// Sync the field whenever the saved value arrives or changes, not just
+// on mount: the settings store is populated async after this mounts.
+watch(
+    () => props.text,
+    value => {
+        input.value = value || ''
+    },
+    { immediate: true }
+)
 
 defineEmits<{
     (e: 'submit', value: string): void
 }>()
-
-onMounted(() => {
-    if (props.text) {
-        input.value = props.text
-    }
-})
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 .secretinput {
     display: grid;
     grid-template-columns: 1fr max-content;
@@ -74,7 +81,17 @@ onMounted(() => {
             padding: $small;
             font-size: 12px;
             font-family: 'SF Mono', monospace;
+            // Only `color` was set here. Browsers render password and
+            // autofilled text through -webkit-text-fill-color, which can
+            // fall back to transparent and leave typed text invisible on
+            // the dark field — the reported bug. Set both, plus the caret.
             color: $white;
+            -webkit-text-fill-color: $white;
+            caret-color: $white;
+
+            &::placeholder {
+                -webkit-text-fill-color: #d1d1d1;
+            }
         }
 
         svg {
