@@ -4,7 +4,7 @@ import { loggedInUserIsAdmin } from '../utils'
 import { SettingCategory } from '@/interfaces/settings'
 
 import LyricsSvg from '@/assets/icons/lyrics.svg?raw'
-import LastfmSvg from '@/assets/icons/lastfm.svg?raw'
+import ScrobbleSvg from '@/assets/icons/scrobble.svg?raw'
 import { useT } from '@/i18n'
 
 const { t } = useT()
@@ -22,8 +22,8 @@ export default <SettingCategory>{
             show_if: loggedInUserIsAdmin,
         },
         {
-            title: t("Settings.Plugins.LastFM.Title"),
-            icon: LastfmSvg,
+            title: 'Scrobbling',
+            icon: ScrobbleSvg,
             desc: 'Scrobble to Last.fm, Libre.fm and ListenBrainz accounts',
             settings: scrobbleaccounts,
         },
